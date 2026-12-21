@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#08070D">
+  <title>VYRON AI</title>
+  <link rel="icon" href="/logo.svg">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar" aria-label="Sidebar">
+      <div class="brand"><img src="/logo.svg" alt="" width="34" height="34"><span>VYRON <b>AI</b></span></div>
+      <button class="primary" id="new-chat">＋ New Chat</button>
+      <nav>
+        <a href="#/tools" data-nav="tools">✦ AI Tools</a>
+        <a href="#/explore" data-nav="explore">◎ Explore</a>
+        <a href="#/settings" data-nav="settings">⚙ Settings</a>
+      </nav>
+      <h2>Recent conversations</h2>
+      <ul id="history"></ul>
+      <a class="profile" href="#/settings"><span id="avatar">Y</span><span id="profile-name">You</span></a>
+    </aside>
+    <div id="scrim"></div>
+    <main>
+      <header>
+        <button class="icon" id="toggle" aria-label="Toggle sidebar">☰</button>
+        <strong id="page-title">VYRON AI</strong>
+      </header>
+      <div id="view"></div>
+    </main>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

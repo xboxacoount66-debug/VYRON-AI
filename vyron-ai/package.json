@@ -1,0 +1,14 @@
+{
+  "name": "vyron-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:local": "wrangler d1 execute vyron-ai --local --file=schema.sql",
+    "db:remote": "wrangler d1 execute vyron-ai --remote --file=schema.sql",
+    "test": "node --experimental-sqlite test/test.mjs"
+  },
+  "devDependencies": { "wrangler": "^4" }
+}

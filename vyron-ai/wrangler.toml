@@ -1,0 +1,29 @@
+name = "vyron-ai"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+
+[assets]
+directory = "public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "vyron-ai"
+database_id = "f840ae3d-5406-4bf3-bdea-aa06d470b195"
+
+# Lets the free Workers AI provider work with no API key.
+[ai]
+binding = "AI"
+
+[vars]
+AI_PROVIDER = "workers-ai"
+AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+# Optional extra choices for Settings, comma separated "provider:model"
+AI_MODELS = ""
+# SYSTEM_PROMPT = "Replace VYRON's default personality here."
+# OPENAI_BASE_URL = "https://api.openai.com/v1"
+
+# Secrets (never put them in this file):
+#   npx wrangler secret put ACCESS_CODE
+#   npx wrangler secret put ANTHROPIC_API_KEY
+#   npx wrangler secret put OPENAI_API_KEY
