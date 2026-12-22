@@ -46,8 +46,8 @@ export async function getConversation(db, owner, id) {
 export function saveReply(db, conversationId, messageId, content, overwrite = false) {
   const now = Date.now();
   return db.batch([
-    db.prepare(`DELETE FROM messages WHERE conversation_id = ?1 AND role = 'assistant' AND id != ?2
-      AND rowid > (SELECT MAX(rowid) FROM messages WHERE conversation_id = ?1 AND role = 'user')`).bind(conversationId, messageId),
+    db.prepare(`DELETE FROM messages WHERE conversation_id = ? AND role = 'assistant' AND id != ?
+      AND rowid > (SELECT MAX(rowid) FROM messages WHERE conversation_id = ? AND role = 'user')`).bind(conversationId, messageId, conversationId),
     db.prepare(`INSERT INTO messages (id, conversation_id, role, content, created_at) VALUES (?, ?, 'assistant', ?, ?)
       ON CONFLICT(id) DO ${overwrite ? 'UPDATE SET content = excluded.content' : 'NOTHING'}`).bind(messageId, conversationId, content, now),
     db.prepare('UPDATE conversations SET updated_at = ? WHERE id = ?').bind(now, conversationId),
