@@ -20,6 +20,7 @@ AI_PROVIDER = "workers-ai"
 AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 # Optional extra choices for Settings, comma separated "provider:model"
 AI_MODELS = ""
+ALLOWED_ORIGIN = "https://xboxacoount66-debug.github.io"
 # SYSTEM_PROMPT = "Replace VYRON's default personality here."
 # OPENAI_BASE_URL = "https://api.openai.com/v1"
 
