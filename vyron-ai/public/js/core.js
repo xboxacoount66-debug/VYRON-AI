@@ -50,9 +50,11 @@ export function setCode(code) {
 export async function request(path, { method = 'GET', body, signal } = {}) {
   const headers = { Authorization: `Bearer ${state.code}` };
   if (body) headers['Content-Type'] = 'application/json';
+  const base = String(window.VYRON_CONFIG?.API_URL || '').replace(/\/$/, '');
+  if (!base) throw new Error('The VYRON API URL is not configured.');
   let res;
   try {
-    res = await fetch(`/api/${path}`, { method, headers, body: body && JSON.stringify(body), signal });
+    res = await fetch(`${base}/api/${path}`, { method, headers, body: body && JSON.stringify(body), signal });
   } catch (err) {
     if (err.name === 'AbortError') throw err;
     throw new Error('Cannot reach the server. Check your connection.');
