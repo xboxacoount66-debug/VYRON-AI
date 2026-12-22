@@ -44,15 +44,15 @@ export async function readJson(request, maxBytes = 3_000_000) {
   } catch { throw new HttpError(400, 'Invalid JSON'); }
 }
 
-export async function rateLimit(db, key, limit, windowMs = 60_000) {
+export async function rateLimit(db, key, limit, windowMs = 60_000, message = 'Too many requests. Wait a minute and try again.') {
   const now = Date.now();
   const row = await db.prepare(
-    `INSERT INTO rate_limits (key, count, reset_at) VALUES (?, 1, ?)
+    `INSERT INTO rate_limits (key, count, reset_at) VALUES (?1, 1, ?2)
      ON CONFLICT(key) DO UPDATE SET
-       count = CASE WHEN reset_at < ? THEN 1 ELSE count + 1 END,
-       reset_at = CASE WHEN reset_at < ? THEN ? ELSE reset_at END
-     RETURNING count`).bind(key, now + windowMs, now, now, now + windowMs).first();
-  if (row.count > limit) throw new HttpError(429, 'Too many requests. Wait a minute and try again.');
+       count = CASE WHEN reset_at < ?3 THEN 1 ELSE count + 1 END,
+       reset_at = CASE WHEN reset_at < ?3 THEN ?2 ELSE reset_at END
+     RETURNING count`).bind(key, now + windowMs, now).first();
+  if (row.count > limit) throw new HttpError(429, message);
 }
 
 const sha = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));

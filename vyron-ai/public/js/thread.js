@@ -55,7 +55,7 @@ export function createThread({ tool = null, conversationId = null, onBusy = () =
     // Regenerate keeps the old answer until the new one starts arriving.
     const node = addMessage({ role: 'assistant', content: '' });
     node.classList.add('pending');
-    node.querySelector('.body').append(el('span', { className: 'typing' }, el('i'), el('i'), el('i')));
+    node.querySelector('.body').append(el('span', { className: 'typing', role: 'status' }, el('i'), el('i'), el('i'), el('em', { className: 'status' }, 'VYRON is thinking…')));
     if (previous) previous.hidden = true;
     toBottom();
 
@@ -72,6 +72,7 @@ export function createThread({ tool = null, conversationId = null, onBusy = () =
       await streamChat(lastPayload, controller.signal, (event, data) => {
         if (event === 'meta') { meta = data; conversationId = data.conversationId; current.messageId = data.messageId; onConversation(data); }
         else if (event === 'delta') { current.text += data.text; if (!frame) frame = requestAnimationFrame(paint); }
+        else if (event === 'status') { const label = node.querySelector('.status'); if (label) label.textContent = data.message; }
         else if (event === 'error') failure = data.message;
       });
     } catch (err) {
