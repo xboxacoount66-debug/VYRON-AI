@@ -3,6 +3,7 @@ import { handleChat, getConversation, saveReply } from './chat.js';
 import { HttpError, json, readJson, requireId, requireText, authenticate } from './security.js';
 
 export const VERSION = '1.0.0';
+const ALLOWED_ORIGIN = 'https://xboxacoount66-debug.github.io';
 
 async function route(request, env, ctx) {
   const url = new URL(request.url);
@@ -98,13 +99,33 @@ async function route(request, env, ctx) {
 
 export default {
   async fetch(request, env, ctx) {
+    const origin = request.headers.get('Origin');
+    const requestOrigin = new URL(request.url).origin;
+    const allowed = !origin || origin === ALLOWED_ORIGIN || origin === requestOrigin;
+    if (!allowed) return json({ error: 'Origin not allowed' }, 403);
+
+    const cors = origin ? {
+      'Access-Control-Allow-Origin': origin,
+      'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+      'Access-Control-Max-Age': '86400',
+      'Vary': 'Origin',
+    } : {};
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+
+    let response;
     try {
-      return await route(request, env, ctx);
+      response = await route(request, env, ctx);
     } catch (err) {
-      if (err instanceof HttpError) return json({ error: err.message, code: err.code }, err.status);
-      console.error(err);
-      const setup = /no such table/i.test(err?.message || '');
-      return json({ error: setup ? 'Database tables are missing. Run schema.sql against D1.' : 'Something went wrong.', code: setup ? 'setup' : undefined }, setup ? 503 : 500);
+      if (err instanceof HttpError) response = json({ error: err.message, code: err.code }, err.status);
+      else {
+        console.error(err);
+        const setup = /no such table/i.test(err?.message || '');
+        response = json({ error: setup ? 'Database tables are missing. Run schema.sql against D1.' : 'Something went wrong.', code: setup ? 'setup' : undefined }, setup ? 503 : 500);
+      }
     }
+    const output = new Response(response.body, response);
+    for (const [key, value] of Object.entries(cors)) output.headers.set(key, value);
+    return output;
   },
 };
