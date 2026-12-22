@@ -1,9 +1,9 @@
 import { listModels } from './ai.js';
 import { handleChat, getConversation, saveReply } from './chat.js';
+import { handleImage } from './images.js';
 import { HttpError, json, readJson, requireId, requireText, authenticate } from './security.js';
 
 export const VERSION = '1.0.0';
-const ALLOWED_ORIGIN = 'https://xboxacoount66-debug.github.io';
 
 async function route(request, env, ctx) {
   const url = new URL(request.url);
@@ -16,7 +16,9 @@ async function route(request, env, ctx) {
   const db = env.DB;
 
   if (resource === 'config' && method === 'GET')
-    return json({ version: VERSION, models: listModels(env) });
+    return json({ version: VERSION, models: listModels(env), features: { images: Boolean(env.AI) } });
+
+  if (resource === 'images' && id === 'generate' && method === 'POST') return handleImage(request, env, owner);
 
   if (resource === 'chat' && method === 'POST') return handleChat(request, env, ctx, owner);
 
@@ -97,35 +99,41 @@ async function route(request, env, ctx) {
   throw new HttpError(404, 'Not found');
 }
 
+// CORS: browsers may call the API only from the GitHub Pages site (or ALLOWED_ORIGIN, comma separated) or this Worker's own origin.
+// Requests with no Origin header (not a browser page) are still allowed; they need the access code like everything else.
+const DEFAULT_ORIGIN = 'https://xboxacoount66-debug.github.io';
+const allowedOrigins = (env) => (env.ALLOWED_ORIGIN || DEFAULT_ORIGIN).split(',').map((o) => o.trim().replace(/\/$/, '')).filter(Boolean);
+
+async function handle(request, env, ctx) {
+  try {
+    return await route(request, env, ctx);
+  } catch (err) {
+    if (err instanceof HttpError) return json({ error: err.message, code: err.code }, err.status);
+    console.error(err);
+    const setup = /no such table/i.test(err?.message || '');
+    return json({ error: setup ? 'Database tables are missing. Run schema.sql against D1.' : 'Something went wrong.', code: setup ? 'setup' : undefined }, setup ? 503 : 500);
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const origin = request.headers.get('Origin');
-    const requestOrigin = new URL(request.url).origin;
-    const allowed = !origin || origin === ALLOWED_ORIGIN || origin === requestOrigin;
-    if (!allowed) return json({ error: 'Origin not allowed' }, 403);
+    const allowed = Boolean(origin) && (origin === new URL(request.url).origin || allowedOrigins(env).includes(origin));
+    if (origin && !allowed) return json({ error: 'Origin not allowed' }, 403); // also rejects preflights from other sites
 
-    const cors = origin ? {
+    const cors = allowed ? {
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
       'Access-Control-Allow-Headers': 'Authorization, Content-Type',
       'Access-Control-Max-Age': '86400',
-      'Vary': 'Origin',
-    } : {};
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+      Vary: 'Origin',
+    } : null;
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors || {} });
 
-    let response;
-    try {
-      response = await route(request, env, ctx);
-    } catch (err) {
-      if (err instanceof HttpError) response = json({ error: err.message, code: err.code }, err.status);
-      else {
-        console.error(err);
-        const setup = /no such table/i.test(err?.message || '');
-        response = json({ error: setup ? 'Database tables are missing. Run schema.sql against D1.' : 'Something went wrong.', code: setup ? 'setup' : undefined }, setup ? 503 : 500);
-      }
-    }
-    const output = new Response(response.body, response);
-    for (const [key, value] of Object.entries(cors)) output.headers.set(key, value);
-    return output;
+    const response = await handle(request, env, ctx);
+    if (!cors) return response;
+    const out = new Response(response.body, response); // copy so headers can be added
+    for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
+    return out;
   },
 };

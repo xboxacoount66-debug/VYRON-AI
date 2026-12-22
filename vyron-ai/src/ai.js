@@ -3,9 +3,11 @@
 import { HttpError } from './security.js';
 import { decodeText } from './files.js';
 
+export const FILE_CHAR_LIMIT = 30_000;
+const clipFile = (text) => text.length > FILE_CHAR_LIMIT ? `${text.slice(0, FILE_CHAR_LIMIT)}\n[file cut here: it was too long to read in full]` : text;
 const textOf = (m) => [
   ...(m.files || []).filter((f) => f.mime === 'text/plain')
-    .map((f) => `<file name="${f.name}">\n${decodeText(f.data)}\n</file>`),
+    .map((f) => `<file name="${f.name}">\n${clipFile(decodeText(f.data))}\n</file>`),
   m.content,
 ].join('\n\n');
 const binaries = (m) => (m.files || []).filter((f) => f.mime !== 'text/plain');
@@ -41,9 +43,27 @@ async function post(url, headers, payload, signal) {
       : res.status === 404 ? 'The model was not found. Check AI_MODEL.'
       : res.status === 429 ? 'The provider rate limit or quota was reached.'
       : 'Check the Worker logs for details.';
-    throw new HttpError(502, `AI provider returned ${res.status}. ${why}`);
+    const error = new HttpError(502, `AI provider returned ${res.status}. ${why}`);
+    error.retryable = [429, 500, 502, 503, 504, 529].includes(res.status); // temporary problems only
+    throw error;
   }
   return res.body;
+}
+
+// Turns a Workers AI failure into a clear message. The raw error is logged (no secrets in it), never sent to the browser.
+export function workersAiError(err, model) {
+  const detail = String(err?.message || err).slice(0, 300);
+  console.error('Workers AI failure', { model, detail });
+  let e;
+  if (/5028|\b410\b|deprecat|no longer (available|supported)/i.test(detail))
+    e = new HttpError(502, `The AI model "${model}" is no longer available from Cloudflare. Change AI_MODEL in the Worker settings.`);
+  else if (/4006|neurons|daily (free )?(allocation|limit)/i.test(detail))
+    e = new HttpError(429, 'The daily free Workers AI allowance is used up. Try again after it resets, or add a paid plan in Cloudflare.');
+  else if (/3040|capacity|\b429\b|rate limit|too many/i.test(detail)) { e = new HttpError(503, 'The AI is busy right now.'); e.retryable = true; }
+  else if (/5007|no such model|not found|\b404\b/i.test(detail))
+    e = new HttpError(502, `The AI model "${model}" was not found. Check AI_MODEL.`);
+  else { e = new HttpError(502, 'The AI model failed to respond.'); e.retryable = true; }
+  return e;
 }
 
 export const PROVIDERS = {
@@ -101,10 +121,13 @@ export const PROVIDERS = {
     async *stream(env, model, system, messages) {
       if (messages.at(-1) && binaries(messages.at(-1)).length)
         throw new HttpError(400, 'This model reads text files only. Choose an Anthropic or OpenAI model for PDFs and images.');
-      const body = await env.AI.run(model, {
-        stream: true, max_tokens: Number(env.MAX_TOKENS) || 2048,
-        messages: [{ role: 'system', content: system }, ...messages.map((m) => ({ role: m.role, content: textOf(m) }))],
-      });
+      let body;
+      try {
+        body = await env.AI.run(model, {
+          stream: true, max_tokens: Number(env.MAX_TOKENS) || 2048, temperature: Number(env.TEMPERATURE) || 0.6,
+          messages: [{ role: 'system', content: system }, ...messages.map((m) => ({ role: m.role, content: textOf(m) }))],
+        });
+      } catch (err) { throw workersAiError(err, model); }
       for await (const e of sse(body)) {
         const text = e.response ?? e.choices?.[0]?.delta?.content;
         if (text !== undefined && text !== null && text !== '') yield String(text);
