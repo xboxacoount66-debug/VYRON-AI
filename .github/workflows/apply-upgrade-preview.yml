@@ -1,0 +1,42 @@
+name: Test VYRON image upgrade preview
+
+on:
+  push:
+    branches: [vyron-image-upgrade-preview]
+    paths:
+      - ".github/workflows/apply-upgrade-preview.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  test-upgrade:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: vyron-image-upgrade-preview
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Apply Claude upgrade files to preview branch
+        run: |
+          set -e
+          cp /tmp/unused /tmp/unused 2>/dev/null || true
+          mkdir -p vyron-ai/public/css vyron-ai/public/js vyron-ai/src vyron-ai/test
+          unzip -oq VYRON-AI-upgrade.zip -d /tmp/vyron-upgrade
+          cp /tmp/vyron-upgrade/public/css/styles.css vyron-ai/public/css/styles.css
+          cp /tmp/vyron-upgrade/public/js/chat.js vyron-ai/public/js/chat.js
+          cp /tmp/vyron-upgrade/public/js/thread.js vyron-ai/public/js/thread.js
+          cp /tmp/vyron-upgrade/src/*.js vyron-ai/src/
+          cp /tmp/vyron-upgrade/test/test.mjs vyron-ai/test/test.mjs
+      - name: Run tests
+        working-directory: vyron-ai
+        run: npm test
+      - name: Commit tested preview
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vyron-ai/public/css/styles.css vyron-ai/public/js/chat.js vyron-ai/public/js/thread.js vyron-ai/src/*.js vyron-ai/test/test.mjs
+          git commit -m "Apply tested VYRON AI image generation upgrade"
+          git push origin vyron-image-upgrade-preview
