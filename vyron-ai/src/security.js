@@ -57,18 +57,27 @@ export async function rateLimit(db, key, limit, windowMs = 60_000, message = 'To
 
 const sha = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
 
-// v1 is single-owner: one access code guards your data and your AI credits.
-// To add user accounts later, return the real user id from here.
+async function matchesCode(given, expected) {
+  const [a, b] = await Promise.all([sha(given), sha(expected)]);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
+// Separate access codes map to separate owner IDs. Each account's conversations
+// and memories are isolated by the owner_id used throughout the existing API.
 export async function authenticate(request, env) {
   if (!env.ACCESS_CODE) throw new HttpError(503, 'ACCESS_CODE is not set on the server.', 'setup');
   const given = (request.headers.get('Authorization') || '').replace(/^Bearer /, '');
-  const [a, b] = await Promise.all([sha(given), sha(env.ACCESS_CODE)]);
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
-  if (diff) {
-    const ip = request.headers.get('CF-Connecting-IP') || 'local';
-    await rateLimit(env.DB, `auth:${ip}`, 10);
-    throw new HttpError(401, 'Wrong access code', 'auth');
+  const ownerMatch = await matchesCode(given, env.ACCESS_CODE);
+  if (ownerMatch) return 'owner';
+
+  if (env.FRIEND_ACCESS_CODE) {
+    const friendMatch = await matchesCode(given, env.FRIEND_ACCESS_CODE);
+    if (friendMatch) return 'owen';
   }
-  return 'owner';
+
+  const ip = request.headers.get('CF-Connecting-IP') || 'local';
+  await rateLimit(env.DB, `auth:${ip}`, 10);
+  throw new HttpError(401, 'Wrong access code', 'auth');
 }
