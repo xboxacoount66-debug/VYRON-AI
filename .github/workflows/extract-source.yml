@@ -2,6 +2,9 @@ name: Extract VYRON AI
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'VYRON-Saturn-1.0-merged-project.zip'
 
 permissions:
   contents: write
@@ -13,13 +16,13 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Extract project
-        run: unzip -o vyron-ai-1.0-cloudflare-ready.zip -d .
+      - name: Extract Saturn project
+        run: unzip -o VYRON-Saturn-1.0-merged-project.zip -d .
 
       - name: Commit source files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add vyron-ai
-          git commit -m "Extract VYRON AI source files" || echo "No changes"
+          git commit -m "Upgrade VYRON to Saturn 1.0" || echo "No changes"
           git push
