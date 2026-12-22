@@ -1,0 +1,30 @@
+name: Inspect VYRON upgrade ZIP
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "VYRON-AI-upgrade.zip"
+      - ".github/workflows/inspect-upgrade-zip.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract uploaded ZIP
+        run: |
+          mkdir -p /tmp/vyron-upgrade
+          unzip -q VYRON-AI-upgrade.zip -d /tmp/vyron-upgrade
+          echo "Extracted files:"
+          find /tmp/vyron-upgrade -maxdepth 4 -type f -printf '%P (%s bytes)\n' | sort
+      - name: Upload extracted source for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: vyron-upgrade-extracted
+          path: /tmp/vyron-upgrade/
+          if-no-files-found: error
+          retention-days: 1
